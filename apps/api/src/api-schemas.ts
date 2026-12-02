@@ -2868,11 +2868,11 @@ export const ModesResponseSchema = z
     modes: z
       .array(ScoutModeSchema)
       .refine((modes) => modes.some(({ id }) => id === DEFAULT_SCOUT_MODE), {
-        message: `The Scout Modes include ${DEFAULT_SCOUT_MODE}, the default.`,
+        error: `The Scout Modes include ${DEFAULT_SCOUT_MODE}, the default.`,
       })
       .refine(
         (modes) => new Set(modes.map(({ id }) => id)).size === modes.length,
-        { message: "Each Scout Mode is listed once." },
+        { error: "Each Scout Mode is listed once." },
       )
       .openapi({
         description: `Every Scout Mode, in the order to offer them. \`${DEFAULT_SCOUT_MODE}\` is always one, and the default (PRD FR-4.1).`,

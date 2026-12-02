@@ -5,9 +5,10 @@
 # private, so nothing is published to npm, and nothing is committed back to
 # main.
 #
-# semantic-release 25's commit analyzer and release notes generator use
-# conventional-changelog-writer 8, so conventional-changelog-conventionalcommits
-# stays on 9.x: 10.x needs writer 9 and fails with "Missing helper".
+# semantic-release 26's commit analyzer and release notes generator use
+# conventional-changelog-writer 9, which conventional-changelog-conventionalcommits
+# 10.x needs: keep the two in step (9.x goes with semantic-release 25's writer
+# 8, and a mismatch fails with "Missing helper").
 name: Release
 
 on:
@@ -44,12 +45,12 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 12.16.1
+          version: 12.25.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.13.0
+          node-version: 26.14.0
           cache: pnpm
 
       # Only the root's dev dependencies, where semantic-release is.

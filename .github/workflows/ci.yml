@@ -1,59 +1,269 @@
+# Lint, typecheck, the website's build, the unit tests and the end-to-end
+# tests, on every pull request and every push to main.
+#
+# Every check is its own job, and the slow ones are split, so they all run
+# side by side and a run takes minutes, not the quarter of an hour it took in
+# two jobs: the unit tests run a job per package, with coverage, and the
+# end-to-end tests run in eight shards (Playwright's `--shard`). A matrix
+# value reaches its command through the environment, never through `${{ … }}`
+# in `run:`. `CI passed` needs them all, so it is the one check to require.
+#
+# Node and pnpm are fixed versions within the ranges package.json allows
+# (`engines` / `devEngines`: Node >= 26, pnpm >= 12), so runs are
+# reproducible. pages.yml and release.yml use the same ones.
 name: CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run. On main every merge
+# runs to the end, so each commit gets its own status (and the README badge).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check:
-    name: Lint, typecheck and test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Fixed versions within the ranges package.json allows (`engines` / `devEngines`:
-      # Node >= 26, pnpm >= 12), so CI runs are reproducible.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 12.16.1
+          persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          node-version: 26.13.0
+          version: 12.25.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      # The website, with its Stageshow illustrations, still builds.
-      - run: pnpm site:build
+      - name: Install
+        run: pnpm install --frozen-lockfile
 
+      - name: Lint
+        run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.25.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+  # The website, with its Stageshow illustrations, still builds.
+  site:
+    name: Website build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.25.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+
+      # Only the website's own dependencies, as pages.yml installs them.
+      - name: Install
+        run: pnpm install --frozen-lockfile --filter @location-scout/site
+
+      - name: Build
+        run: pnpm site:build
+
+  # Vitest, one package each, with coverage. Each sends its coverage to
+  # Codecov, which merges them (codecov.yml waits for all four). The upload
+  # signs in with GitHub's OIDC token, so it needs no secret, and a failed
+  # upload never fails the run. Vitest writes each file's path from its
+  # package, so the package's folder is put in front of it first: several
+  # packages have a src/index.ts.
+  test:
+    name: Test (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { package: shared, dir: packages/shared }
+          - { package: api, dir: apps/api }
+          - { package: web, dir: apps/web }
+          - { package: data-prepare, dir: scripts/data-prepare }
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.25.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+
+      # Installs DuckDB's spatial extension too (data-prepare's postinstall),
+      # which the api and data-prepare tests load.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: >-
+          pnpm --filter "@location-scout/$PACKAGE" test
+          --coverage.enabled
+          --coverage.reporter=lcov
+          --coverage.reporter=text-summary
+        env:
+          PACKAGE: ${{ matrix.package }}
+
+      - name: Paths from the repository's root
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$DIR/coverage/lcov.info" ]; then
+            sed -i "s|^SF:|SF:$DIR/|" "$DIR/coverage/lcov.info"
+          fi
+        env:
+          DIR: ${{ matrix.dir }}
+
+      - name: Upload coverage
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: ${{ matrix.dir }}/coverage/lcov.info
+          disable_search: true
+          flags: ${{ matrix.package }}
+          name: test-${{ matrix.package }}
+          fail_ci_if_error: false
+
+  # Playwright against the real frontend and the fixture-backed API, in
+  # Chromium, an eighth of the tests each. Every Data Source answers from
+  # recorded fixtures: no test reaches one. A failed shard uploads its traces
+  # and report.
   e2e:
-    name: End-to-end tests
+    name: End-to-end (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 12.16.1
+          persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          node-version: 26.13.0
+          version: 12.25.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
-      # The Chromium that matches the installed Playwright, and its system libraries.
-      - run: pnpm --filter @location-scout/web exec playwright install --with-deps chromium
-      # Every Data Source answers from recorded fixtures: no test reaches one.
-      - run: pnpm test:e2e
+      - name: Install
+        run: pnpm install --frozen-lockfile
 
-      - if: failure()
+      # The runner image's name and version, for the Chromium cache's key.
+      - name: Runner image
+        id: image
+        run: echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      # Chromium and the Ubuntu packages it needs, kept for this runner
+      # image and lockfile (.github/scripts/install-chromium.sh).
+      - name: Cache Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/apt-debs
+            ~/.cache/ms-playwright
+          key: chromium-${{ steps.image.outputs.image }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Chromium
+        run: .github/scripts/install-chromium.sh
+
+      - name: End-to-end tests
+        run: pnpm test:e2e --shard="$SHARD/8"
+        env:
+          SHARD: ${{ matrix.shard }}
+
+      - name: Upload traces
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
           retention-days: 7
+          if-no-files-found: ignore
+
+  # One check for the whole run, to require in a ruleset: it fails when any
+  # job above failed or was cancelled. It runs no code of its own.
+  ci-passed:
+    name: CI passed
+    if: ${{ always() }}
+    needs: [lint, typecheck, site, test, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every job passed
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "A job did not pass: $NEEDS"
+            exit 1
+          fi
+        env:
+          RESULT: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+          NEEDS: ${{ toJSON(needs) }}
