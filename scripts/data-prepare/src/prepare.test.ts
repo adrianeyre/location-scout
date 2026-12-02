@@ -145,6 +145,42 @@ const query = async (sql: string) => {
 const readRows = (file: string) =>
   query(`SELECT * FROM read_parquet(${sqlString(file)})`);
 
+/** A number to 9 significant figures; anything else as it is, recursively. */
+const rounded = (value: unknown): unknown => {
+  if (typeof value === "number") return Number(value.toPrecision(9));
+  if (Array.isArray(value)) return value.map(rounded);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, rounded(item)]),
+    );
+  }
+  return value;
+};
+
+/**
+ * A prepared file's rows, with any geometry snapped to a 1e-9 degree grid
+ * (about 0.1 mm) and written as WKT, and every number to 9 significant
+ * figures. DuckDB's spatial extension reprojects British National Grid
+ * coordinates with PROJ, whose last bit differs between macOS and Linux, so
+ * a fixture made on one never matches the other byte for byte: not its
+ * geometry, nor the bounding boxes and areas worked out from it.
+ */
+const readComparableRows = async (file: string) => {
+  const from = `read_parquet(${sqlString(file)})`;
+  const columns = await query(
+    `SELECT column_name FROM (DESCRIBE SELECT * FROM ${from})`,
+  );
+  const hasGeometry = columns.some(
+    ({ column_name }) => column_name === "geometry",
+  );
+  const rows = await query(
+    hasGeometry
+      ? `SELECT * REPLACE (ST_AsText(ST_ReducePrecision(geometry, 1e-9)) AS geometry) FROM ${from}`
+      : `SELECT * FROM ${from}`,
+  );
+  return rows.map(rounded);
+};
+
 const containing = ({ lat, lng }: { lat: number; lng: number }) =>
   `ST_Contains(geometry, ST_Point(${String(lng)}, ${String(lat)}))`;
 
@@ -1547,9 +1583,9 @@ describe("the API's prepared-data fixture", () => {
       ...manifest.datasets,
       ...manifest.landCoverageAreas.flatMap(({ datasets }) => datasets),
     ]) {
-      expect(await readRows(join(API_PREPARED_DATA_FIXTURE, file))).toEqual(
-        await readRows(join(dataDir, file)),
-      );
+      expect(
+        await readComparableRows(join(API_PREPARED_DATA_FIXTURE, file)),
+      ).toEqual(await readComparableRows(join(dataDir, file)));
     }
   });
 });
