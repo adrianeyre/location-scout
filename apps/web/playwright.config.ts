@@ -24,6 +24,10 @@ import { defineConfig, devices } from "@playwright/test";
  * `*.anthropic.spec.ts` (PRD §6.9), whose model is a stub in the API: every
  * other runs with the key blanked, even where the shell has one, so they
  * have no Explain button and nothing is asked of a model (ADR 0005).
+ *
+ * Each frontend is its own Vite dev server for this one project, so each
+ * passes `--bypass-lock`: since Vite 8.4, a second dev server for a project
+ * otherwise refuses to start while the first is running.
  */
 const API_PORT = 8797;
 const WEB_PORT = 5183;
@@ -133,7 +137,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm exec vite --port ${String(WEB_PORT)}`,
+      command: `pnpm exec vite --bypass-lock --port ${String(WEB_PORT)}`,
       env: { API_ORIGIN },
       url: WEB_ORIGIN,
       reuseExistingServer: false,
@@ -149,7 +153,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm exec vite --port ${String(NOT_PREPARED_WEB_PORT)}`,
+      command: `pnpm exec vite --bypass-lock --port ${String(NOT_PREPARED_WEB_PORT)}`,
       env: { API_ORIGIN: NOT_PREPARED_API_ORIGIN },
       url: NOT_PREPARED_WEB_ORIGIN,
       reuseExistingServer: false,
@@ -166,7 +170,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm exec vite --port ${String(PLANWIRE_WEB_PORT)}`,
+      command: `pnpm exec vite --bypass-lock --port ${String(PLANWIRE_WEB_PORT)}`,
       env: { API_ORIGIN: PLANWIRE_API_ORIGIN },
       url: PLANWIRE_WEB_ORIGIN,
       reuseExistingServer: false,
@@ -182,7 +186,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm exec vite --port ${String(EPC_WEB_PORT)}`,
+      command: `pnpm exec vite --bypass-lock --port ${String(EPC_WEB_PORT)}`,
       env: { API_ORIGIN: EPC_API_ORIGIN },
       url: EPC_WEB_ORIGIN,
       reuseExistingServer: false,
@@ -198,7 +202,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm exec vite --port ${String(GOOGLE_MAPS_WEB_PORT)}`,
+      command: `pnpm exec vite --bypass-lock --port ${String(GOOGLE_MAPS_WEB_PORT)}`,
       env: { API_ORIGIN: GOOGLE_MAPS_API_ORIGIN },
       url: GOOGLE_MAPS_WEB_ORIGIN,
       reuseExistingServer: false,
@@ -214,7 +218,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm exec vite --port ${String(ANTHROPIC_WEB_PORT)}`,
+      command: `pnpm exec vite --bypass-lock --port ${String(ANTHROPIC_WEB_PORT)}`,
       env: { API_ORIGIN: ANTHROPIC_API_ORIGIN },
       url: ANTHROPIC_WEB_ORIGIN,
       reuseExistingServer: false,

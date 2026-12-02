@@ -17,19 +17,20 @@
     "survey": "tsx --env-file-if-exists=../../.env src/survey/survey.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.4.0",
-    "@duckdb/node-api": "2.0.0-r.1",
-    "@hono/node-server": "^2.1.6",
+    "@anthropic-ai/sdk": "^1.15.0",
+    "@duckdb/node-api": "2.0.1-r.1",
+    "@hono/node-server": "^2.1.11",
     "@hono/swagger-ui": "^0.6.2",
     "@hono/zod-openapi": "^1.6.3",
     "@location-scout/shared": "workspace:*",
-    "hono": "^4.13.16",
+    "hono": "^4.13.23",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "prettier": "^3.9.10",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "prettier": "^3.10.1",
     "tsx": "^4.23.15",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }

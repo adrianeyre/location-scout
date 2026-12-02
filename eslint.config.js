@@ -15,6 +15,7 @@ export default defineConfig([
     "**/dist/",
     "**/test-results/",
     "**/playwright-report/",
+    "**/coverage/",
   ]),
   eslint.configs.recommended,
   tseslint.configs.strictTypeChecked,

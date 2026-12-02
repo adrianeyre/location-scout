@@ -1,0 +1,19 @@
+# Codecov merges the four coverage uploads CI makes for a commit, one per
+# package (ci.yml's Test jobs), and waits for all of them before it reports,
+# so a status never comes from part of the coverage.
+codecov:
+  notify:
+    after_n_builds: 4
+
+comment:
+  after_n_builds: 4
+
+coverage:
+  status:
+    # Reported, never a failing check: CI passed is the check to require.
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
