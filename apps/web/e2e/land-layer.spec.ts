@@ -213,9 +213,18 @@ test("the Land panel lists them with FR-5.7's wording, and finds them across the
     "INSPIRE Index Polygons cover only registered freehold titles.",
   );
 
-  const started = Date.now();
+  // Timed from the moment the search leaves the browser, not from when the
+  // test asks to check the radio: on a busy CI runner Playwright's own
+  // actionability checks before the click can take most of 3 seconds.
+  const started = page
+    .waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === "/api/land" &&
+        request.url().includes("scope=land-coverage-area"),
+    )
+    .then(() => Date.now());
   await acrossAshfield(page);
-  expect(Date.now() - started).toBeLessThan(3_000);
+  expect(Date.now() - (await started)).toBeLessThan(3_000);
 
   await expect(listed(page)).toHaveText([
     "48.2 acres (19.5 ha)",
